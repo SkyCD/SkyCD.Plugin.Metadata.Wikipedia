@@ -1,0 +1,8 @@
+bin/
+obj/
+artifacts/
+
+.host/
+
+.plugin-release-*/
+TestResults/
