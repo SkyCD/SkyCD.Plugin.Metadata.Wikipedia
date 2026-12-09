@@ -77,12 +77,12 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         return null;
     }
 
-    public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+    public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (!properties.TryGetValue("ContentType", out var value) ||
-            !MediaTypeHeaderValue.TryParse(value, out var contentType) ||
+            !MediaTypeHeaderValue.TryParse(value as string, out var contentType) ||
             contentType.MediaType is not { } mediaType ||
             !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
             mediaType.AsSpan("video/".Length).Contains('*'))
@@ -91,15 +91,17 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
                 "the source requires a video file with a resolved MIME type");
         }
 
-        var url = ResolveUrl(target, properties);
+        var textProperties = properties.Where(pair => pair.Value is string)
+            .ToDictionary(pair => pair.Key, pair => (string)pair.Value, StringComparer.OrdinalIgnoreCase);
+        var url = ResolveUrl(target, textProperties);
         if (url is null)
-            return MetadataGatheringResult.Failure(SourceId, null, ReadQuery(target, properties)?.Contains('|') == true
+            return MetadataGatheringResult.Failure(SourceId, null, ReadQuery(target, textProperties)?.Contains('|') == true
                 ? "provide a single Wikipedia article title"
                 : "the source cannot serve this request");
 
         var requestUri = new Uri(url);
         var direct = requestUri.AbsolutePath.StartsWith("/api/rest_v1/", StringComparison.Ordinal);
-        var genres = WikipediaTitleMatch.ReadGenres(properties);
+        var genres = WikipediaTitleMatch.ReadGenres(textProperties);
         if (!direct && genres.Count == 0)
             return MetadataGatheringResult.Failure(SourceId, null, "Wikipedia title matching requires catalog genres");
 
@@ -111,13 +113,17 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             {
                 WikipediaPageParser.ParseSummary(body, facts);
             }
-            else if (WikipediaPageParser.ParseMatch(body, ReadQuery(target, properties)!, genres, properties, facts) is { } title)
+            else if (WikipediaPageParser.ParseMatch(body, ReadQuery(target, textProperties)!, genres, textProperties, facts) is { } title)
             {
                 url = new Uri(requestUri, "/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_'))).AbsoluteUri;
             }
-            return facts.Count == 0
-                ? MetadataGatheringResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
-                : MetadataGatheringResult.Success(SourceId, url, facts);
+            if (facts.Count == 0)
+                return MetadataGatheringResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata");
+
+            foreach (var (key, text) in facts)
+                properties[key] = text;
+
+            return MetadataGatheringResult.Success(SourceId, url);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

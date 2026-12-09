@@ -25,7 +25,7 @@ internal static class OnlineMetadataFixtures
 
 internal static class OnlineMetadataTestRequest
 {
-    internal static Dictionary<string, string> VideoProperties() => new(StringComparer.OrdinalIgnoreCase)
+    internal static Dictionary<string, object> VideoProperties() => new(StringComparer.OrdinalIgnoreCase)
     {
         ["ContentType"] = "Video/mp4"
     };
