@@ -43,7 +43,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("");
         var target = direct ? MetadataTarget.Url("https://en.wikipedia.org/wiki/Example_Film") : MetadataTarget.Text("Example Film");
-        var properties = new Dictionary<string, string>();
+        var properties = new Dictionary<string, object>();
         if (contentType is not null) properties["ContentType"] = contentType;
 
         var result = await new WikipediaMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
@@ -100,13 +100,14 @@ public class WikipediaMetadataPluginTests
         var plugin = new WikipediaMetadataPlugin(http);
         var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
-        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        var result = await plugin.GatherAsync(request, properties, CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("wikipedia", result.SourceId);
         Assert.Equal(http.Requested.Single(), result.SourceUrl);
         Assert.Equal("https://de.wikipedia.org/api/rest_v1/page/summary/Example%20Film", result.SourceUrl);
-        Assert.Equal("Example Film", result.Facts["Title"]);
+        Assert.Equal("Example Film", Assert.IsType<string>(properties["Title"]));
     }
 
     [Theory]
@@ -119,10 +120,11 @@ public class WikipediaMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
         IMetadataGatherer plugin = new WikipediaMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), GenreProperties(), CancellationToken.None);
+        var properties = GenreProperties();
+        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), properties, CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Empty(result.Facts);
+        Assert.DoesNotContain("Title", properties.Keys);
         Assert.Equal(Assert.Single(http.Requested), result.SourceUrl);
         Assert.False(string.IsNullOrWhiteSpace(result.Error));
     }
@@ -139,13 +141,14 @@ public class WikipediaMetadataPluginTests
                 "4":{"title":"Example Two","extract":"Example Two is a horror film."}
             }}}
             """);
+        var properties = GenreProperties("Action|Horror");
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(MetadataTarget.Text("Example"), GenreProperties("Action|Horror"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example"), properties, CancellationToken.None);
 
         Assert.True(result.Succeeded, result.Error);
-        Assert.Equal("Example (1999 film)", result.Facts["Title"]);
-        Assert.Contains("directed by Jane Doe", result.Facts["Plot"]);
-        Assert.EndsWith("/example.png", result.Facts["Image"]);
+        Assert.Equal("Example (1999 film)", Assert.IsType<string>(properties["Title"]));
+        Assert.Contains("directed by Jane Doe", Assert.IsType<string>(properties["Plot"]));
+        Assert.EndsWith("/example.png", Assert.IsType<string>(properties["Image"]));
         Assert.EndsWith("/wiki/Example_%281999_film%29", result.SourceUrl);
         Assert.Single(http.Requested);
     }
@@ -173,7 +176,7 @@ public class WikipediaMetadataPluginTests
         var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), properties, CancellationToken.None);
 
         Assert.Equal(succeeds, result.Succeeded);
-        if (!succeeds) Assert.Empty(result.Facts);
+        if (!succeeds) Assert.DoesNotContain("Title", properties.Keys);
     }
 
     [Fact]
@@ -195,13 +198,14 @@ public class WikipediaMetadataPluginTests
                 "1":{"title":"Example (1999 film)","extract":"Example is a 1999 horror film."}
             }}}
             """);
-        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), GenreProperties(), CancellationToken.None);
+        var properties = GenreProperties();
+        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), properties, CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Empty(result.Facts);
+        Assert.DoesNotContain("Title", properties.Keys);
     }
 
-    private static IDictionary<string, string> GenreProperties(string genre = "Horror")
+    private static IDictionary<string, object> GenreProperties(string genre = "Horror")
     {
         var properties = OnlineMetadataTestRequest.VideoProperties();
         properties["Genre"] = genre;
@@ -227,10 +231,11 @@ public class WikipediaMetadataPluginTests
             {"query":{"pages":{"1":{"title":"Example (1999 film)","extract":"Example is a 1999 horror film."},
                                "2":{"title":"Example (2001 film)","extract":"Example is a 2001 horror film."}}}}
             """));
-        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), GenreProperties(), CancellationToken.None);
+        var properties = GenreProperties();
+        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), properties, CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Empty(result.Facts);
+        Assert.DoesNotContain("Title", properties.Keys);
     }
 
     [Fact]
@@ -263,10 +268,11 @@ public class WikipediaMetadataPluginTests
         using var cancellation = new CancellationTokenSource();
         var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
-        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), cancellation.Token);
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        var result = await plugin.GatherAsync(request, properties, cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
-        Assert.Equal("Example Film", result.Facts["Title"]);
+        Assert.Equal("Example Film", Assert.IsType<string>(properties["Title"]));
         var sent = Assert.Single(http.Requests);
         Assert.Equal("https://de.wikipedia.org/api/rest_v1/page/summary/Example%20Film", sent.Uri?.AbsoluteUri);
         Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);

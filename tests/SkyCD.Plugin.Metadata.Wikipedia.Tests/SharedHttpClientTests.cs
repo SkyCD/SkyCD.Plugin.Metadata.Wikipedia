@@ -37,9 +37,10 @@ public sealed class SharedHttpClientTests
         Assert.Equal(0, handler.RequestCount);
 
         network.SetOnline(true);
-        var success = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        var success = await plugin.GatherAsync(request, properties, CancellationToken.None);
         Assert.True(success.Succeeded, success.Error);
-        Assert.Equal(title, success.Facts["Title"]);
+        Assert.Equal(title, properties["Title"]);
         Assert.Equal($"SkyCD/{HostVersion} (+https://github.com/SkyCD/SkyCD)", handler.UserAgent);
 
         handler.StatusCode = HttpStatusCode.ServiceUnavailable;
