@@ -1,3 +1,6 @@
+using SkyCD.SDK.Localization;
+using SkyCD.SDK.Properties;
+using SkyCD.Plugin.Metadata.Wikipedia.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Net.Http.Headers;
@@ -29,8 +32,13 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 
     private readonly IHttpClient http;
 
-    public WikipediaMetadataPlugin(IHttpClient http) =>
+    public WikipediaMetadataPlugin(IHttpClient http, ITranslationRegistry registry)
+    {
         this.http = http ?? throw new ArgumentNullException(nameof(http));
+        ArgumentNullException.ThrowIfNull(registry);
+        registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(WikipediaMetadataPlugin).Assembly,
+            "SkyCD.Plugin.Metadata.Wikipedia.Translations."));
+    }
 
     public string SourceId => SourceIdValue;
 
@@ -77,33 +85,39 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         return null;
     }
 
+    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        CancellationToken cancellationToken) =>
+        GatherAsync(target, properties, null, cancellationToken);
+
     public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        CancellationToken cancellationToken)
+        MetadataGatheringInput? input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (!properties.TryGetValue("ContentType", out var value) ||
-            !MediaTypeHeaderValue.TryParse(value as string, out var contentType) ||
+        cancellationToken.ThrowIfCancellationRequested();
+        var mimeType = input?.MimeType
+                       ?? (properties.TryGetValue(KnownPropertyKeys.MimeType, out var publishedMime) ? publishedMime as string : null)
+                       ?? (properties.TryGetValue("ContentType", out var legacyMime) ? legacyMime as string : null);
+        if (!MediaTypeHeaderValue.TryParse(mimeType, out var contentType) ||
             contentType.MediaType is not { } mediaType ||
             !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
             mediaType.AsSpan("video/".Length).Contains('*'))
         {
-            return MetadataGatheringResult.Failure(SourceId, null,
-                "the source requires a video file with a resolved MIME type");
+            throw new VideoMimeTypeRequiredException();
         }
 
         var textProperties = properties.Where(pair => pair.Value is string)
             .ToDictionary(pair => pair.Key, pair => (string)pair.Value, StringComparer.OrdinalIgnoreCase);
         var url = ResolveUrl(target, textProperties);
         if (url is null)
-            return MetadataGatheringResult.Failure(SourceId, null, ReadQuery(target, textProperties)?.Contains('|') == true
-                ? "provide a single Wikipedia article title"
-                : "the source cannot serve this request");
+            throw ReadQuery(target, textProperties)?.Contains('|') == true
+                ? new SingleArticleTitleRequiredException()
+                : new UnsupportedLookupException();
 
         var requestUri = new Uri(url);
         var direct = requestUri.AbsolutePath.StartsWith("/api/rest_v1/", StringComparison.Ordinal);
         var genres = WikipediaTitleMatch.ReadGenres(textProperties);
         if (!direct && genres.Count == 0)
-            return MetadataGatheringResult.Failure(SourceId, null, "Wikipedia title matching requires catalog genres");
+            throw new MissingCatalogGenresException();
 
         try
         {
@@ -118,7 +132,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
                 url = new Uri(requestUri, "/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_'))).AbsoluteUri;
             }
             if (facts.Count == 0)
-                return MetadataGatheringResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata");
+                throw new NoUnambiguousArticleException(url);
 
             foreach (var (key, text) in facts)
                 properties[key] = text;
@@ -129,9 +143,9 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         {
             throw;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not MetadataLookupException)
         {
-            return MetadataGatheringResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
+            throw new LookupRequestFailedException(url, exception);
         }
     }
 

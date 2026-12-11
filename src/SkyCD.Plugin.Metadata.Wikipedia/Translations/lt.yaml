@@ -1,0 +1,12 @@
+exceptions:
+  sky_cd:
+    plugin:
+      metadata:
+        wikipedia:
+          exceptions:
+            lookup_request_failed_exception: "Šaltiniui nepavyko atlikti metaduomenų paieškos."
+            missing_catalog_genres_exception: "Ieškant atitikmens „Vikipedijoje“, kataloge turi būti nurodyti žanrai."
+            no_unambiguous_article_exception: "Nerastas vienareikšmiškai atitinkantis „Vikipedijos“ straipsnis su metaduomenimis."
+            single_article_title_required_exception: "Pateikite vieną „Vikipedijos“ straipsnio pavadinimą."
+            unsupported_lookup_exception: "Šaltinis negali įvykdyti šios užklausos."
+            video_mime_type_required_exception: "Šaltiniui reikia vaizdo failo, kurio MIME tipas nustatytas."

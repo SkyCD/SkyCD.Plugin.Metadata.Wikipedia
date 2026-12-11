@@ -1,0 +1,12 @@
+exceptions:
+  sky_cd:
+    plugin:
+      metadata:
+        wikipedia:
+          exceptions:
+            lookup_request_failed_exception: "The source could not complete the metadata lookup."
+            missing_catalog_genres_exception: "Wikipedia title matching requires catalog genres."
+            no_unambiguous_article_exception: "No unambiguous Wikipedia article supplied metadata."
+            single_article_title_required_exception: "Provide a single Wikipedia article title."
+            unsupported_lookup_exception: "The source cannot serve this request."
+            video_mime_type_required_exception: "The source requires a video file with a resolved MIME type."
