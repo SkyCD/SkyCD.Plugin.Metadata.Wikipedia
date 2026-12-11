@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Metadata.Wikipedia.Exceptions;
 using System;
 using System.Net;
 using System.Net.Http;
@@ -26,7 +27,7 @@ public sealed class SharedHttpClientTests
         using var client = new HttpClient(handler);
         var network = new TestNetworkAvailability(false);
         var http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
-        var plugin = new WikipediaMetadataPlugin(http);
+        var plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry());
         var request = MetadataTarget.Url("https://en.wikipedia.org/wiki/Example");
         using var cancellation = new CancellationTokenSource();
 
@@ -39,15 +40,18 @@ public sealed class SharedHttpClientTests
         network.SetOnline(true);
         var properties = OnlineMetadataTestRequest.VideoProperties();
         var success = await plugin.GatherAsync(request, properties, CancellationToken.None);
-        Assert.True(success.Succeeded, success.Error);
+        Assert.False(success.Skipped);
         Assert.Equal(title, properties["Title"]);
         Assert.Equal($"SkyCD/{HostVersion} (+https://github.com/SkyCD/SkyCD)", handler.UserAgent);
 
         handler.StatusCode = HttpStatusCode.ServiceUnavailable;
-        var failure = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
-        Assert.False(failure.Succeeded);
-        Assert.Contains("HttpRequestException", failure.Error);
-        Assert.Contains("503", failure.Error);
+        var failure = await Assert.ThrowsAsync<LookupRequestFailedException>(() =>
+            plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None));
+        Assert.Contains("HttpRequestException", failure.Message);
+        Assert.Contains("503", failure.Message);
+        var httpError = Assert.IsType<HttpRequestException>(failure.InnerException);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, httpError.StatusCode);
+        Assert.NotNull(failure.SourceUrl);
         Assert.Equal(2, handler.RequestCount);
     }
 
