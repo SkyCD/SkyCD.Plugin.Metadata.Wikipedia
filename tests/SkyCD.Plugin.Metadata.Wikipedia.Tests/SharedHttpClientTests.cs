@@ -27,7 +27,7 @@ public sealed class SharedHttpClientTests
         using var client = new HttpClient(handler);
         var network = new TestNetworkAvailability(false);
         var http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
-        var plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry());
+        var plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationService());
         var request = MetadataTarget.Url("https://en.wikipedia.org/wiki/Example");
         using var cancellation = new CancellationTokenSource();
 
