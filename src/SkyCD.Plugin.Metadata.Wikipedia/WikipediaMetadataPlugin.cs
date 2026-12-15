@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Properties;
 using SkyCD.Plugin.Metadata.Wikipedia.Exceptions;
@@ -32,7 +33,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 
     private readonly IHttpClient http;
 
-    public WikipediaMetadataPlugin(IHttpClient http, ITranslationRegistry registry)
+    public WikipediaMetadataPlugin(IHttpClient http, ITranslationService registry)
     {
         this.http = http ?? throw new ArgumentNullException(nameof(http));
         ArgumentNullException.ThrowIfNull(registry);

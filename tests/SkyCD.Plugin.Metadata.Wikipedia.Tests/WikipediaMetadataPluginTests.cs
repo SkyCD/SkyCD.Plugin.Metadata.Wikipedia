@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Metadata.Wikipedia.Tests;
 public class WikipediaMetadataPluginTests
 {
     private static WikipediaMetadataPlugin Plugin(string body = "") =>
-        new(new StubMetadataHttpClient(body), new RecordingTranslationRegistry());
+        new(new StubMetadataHttpClient(body), new RecordingTranslationService());
 
     [Theory]
     [InlineData("Series.S02E03.mkv", null)]
@@ -29,7 +29,7 @@ public class WikipediaMetadataPluginTests
         if (seriesId is not null) properties["SeriesImdbId"] = seriesId;
 
         var result = await Assert.ThrowsAsync<UnsupportedLookupException>(() =>
-            new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry()).GatherAsync(target, properties, CancellationToken.None));
+            new WikipediaMetadataPlugin(http, new RecordingTranslationService()).GatherAsync(target, properties, CancellationToken.None));
         Assert.Empty(http.Requests);
     }
 
@@ -47,7 +47,7 @@ public class WikipediaMetadataPluginTests
         if (contentType is not null) properties["ContentType"] = contentType;
 
         var result = await Assert.ThrowsAsync<VideoMimeTypeRequiredException>(() =>
-            new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry()).GatherAsync(target, properties, CancellationToken.None));
+            new WikipediaMetadataPlugin(http, new RecordingTranslationService()).GatherAsync(target, properties, CancellationToken.None));
         Assert.Null(result.SourceUrl);
         Assert.Empty(http.Requests);
     }
@@ -96,7 +96,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchReturnsFactsAndTheFetchedUrl()
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
-        var plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry());
+        var plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationService());
         var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
         var properties = new Dictionary<string, object>();
@@ -118,7 +118,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchMissingDisambiguationOrInsufficientArticlesReturnsFailure(string fixture, string? query, string? url)
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
-        IMetadataGatherer plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry());
+        IMetadataGatherer plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationService());
 
         var properties = GenreProperties();
         var result = await Assert.ThrowsAsync<NoUnambiguousArticleException>(() =>
@@ -141,7 +141,7 @@ public class WikipediaMetadataPluginTests
             }}}
             """);
         var properties = GenreProperties("Action|Horror");
-        var result = await new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry())
+        var result = await new WikipediaMetadataPlugin(http, new RecordingTranslationService())
             .GatherAsync(MetadataTarget.Text("Example"), properties, CancellationToken.None);
 
         Assert.False(result.Skipped);
@@ -190,7 +190,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("");
         var result = await Assert.ThrowsAsync<MissingCatalogGenresException>(() =>
-            new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry())
+            new WikipediaMetadataPlugin(http, new RecordingTranslationService())
             .GatherAsync(MetadataTarget.Text("Example"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None));
         Assert.Empty(http.Requests);
     }
@@ -221,7 +221,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("{}");
         var result = await Assert.ThrowsAsync<SingleArticleTitleRequiredException>(() =>
-            new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry())
+            new WikipediaMetadataPlugin(http, new RecordingTranslationService())
             .GatherAsync(MetadataTarget.Text("The Matrix|Alien (film)"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None));
         Assert.Contains("single Wikipedia article title", result.Message);
         Assert.Empty(http.Requested);
@@ -245,7 +245,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("{}");
         var result = await Assert.ThrowsAsync<UnsupportedLookupException>(() =>
-            new WikipediaMetadataPlugin(http, new RecordingTranslationRegistry())
+            new WikipediaMetadataPlugin(http, new RecordingTranslationService())
             .GatherAsync(MetadataTarget.Text(string.Empty), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None));
         Assert.Null(result.SourceUrl);
         Assert.Empty(http.Requested);
@@ -255,7 +255,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await Assert.ThrowsAsync<LookupRequestFailedException>(() =>
-            new WikipediaMetadataPlugin(new StubMetadataHttpClient(_ => null!), new RecordingTranslationRegistry())
+            new WikipediaMetadataPlugin(new StubMetadataHttpClient(_ => null!), new RecordingTranslationService())
             .GatherAsync(MetadataTarget.Text("Example Film"), GenreProperties(), CancellationToken.None));
         Assert.Contains("HttpRequestException", result.Message);
     }
