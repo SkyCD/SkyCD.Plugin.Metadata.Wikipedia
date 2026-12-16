@@ -8,11 +8,11 @@
 
 Fills in the details of your video files from [Wikipedia](https://www.wikipedia.org), the free online
 encyclopedia. A cataloged film stored as `Blade Runner 2049.mp4` comes back with the article title, a
-short plot summary and a poster picture saved on the catalog entry, so searching, sorting and
-description templates work on real values instead of a file name. SkyCD asks Wikipedia's public data
-interface, the program-facing endpoint the site offers so other software can read article text, rather
-than reading the web page, so there is no page layout to break when the site is redesigned. Only the
-title you look up leaves your computer, as one lookup request.
+short plot summary and a poster picture saved on the catalog entry, so searching and description
+templates work on real values instead of a file name. SkyCD reads the article through Wikipedia's
+public data interface, the endpoint the site publishes so other programs can fetch article text,
+instead of reading the web page. Nothing depends on the page layout, so a site redesign leaves the
+lookup alone. Only the title you look up leaves your computer, as one request.
 
 ## What it needs
 
