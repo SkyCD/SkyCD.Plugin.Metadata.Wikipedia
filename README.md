@@ -112,7 +112,3 @@ second, and a failed source contributes nothing and never blocks the other sourc
   The test suite answers Wikipedia fixtures from files under `tests/`, so it needs no network.
 - Releases: bump `<Version>` in the project file, merge, then tag the commit as `v<version>`. GitHub
   Actions packs the plugin, publishes it to GitHub Packages and attaches the `.nupkg` to the release.
-
-## License
-
-[MIT](LICENSE).
