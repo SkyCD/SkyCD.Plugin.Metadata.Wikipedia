@@ -11,7 +11,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.TestSupport;
@@ -32,7 +32,7 @@ internal static class OnlineMetadataTestRequest
     };
 }
 
-internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IHttpClient
+internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IHttpClientService
 {
     public StubMetadataHttpClient(string body) : this(_ => body)
     {
@@ -56,7 +56,7 @@ internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IH
 
 internal static class OnlineMetadataDiscovery
 {
-    public static IMetadataGatherer Discover<TPlugin>(IHttpClient http)
+    public static IMetadataGatherer Discover<TPlugin>(IHttpClientService http)
         where TPlugin : IMetadataGatherer
     {
         var assembly = typeof(TPlugin).Assembly;

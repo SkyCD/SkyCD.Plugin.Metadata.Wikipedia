@@ -10,7 +10,6 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 
 namespace SkyCD.Plugin.Metadata.Wikipedia;
@@ -31,9 +30,9 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         @"^.+?[ ._-]+(?:S\d{1,3}E\d{1,4}|\d{1,3}x\d{1,4})(?:$|[ ._-])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
-    private readonly IHttpClient http;
+    private readonly IHttpClientService http;
 
-    public WikipediaMetadataPlugin(IHttpClient http, ITranslationService registry)
+    public WikipediaMetadataPlugin(IHttpClientService http, ITranslationService registry)
     {
         this.http = http ?? throw new ArgumentNullException(nameof(http));
         ArgumentNullException.ThrowIfNull(registry);
