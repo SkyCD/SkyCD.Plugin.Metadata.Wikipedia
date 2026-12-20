@@ -74,7 +74,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             return null;
         }
 
-        var query = ReadQuery(input, properties);
+        var query = ReadTitle(input, properties);
         if (!string.IsNullOrWhiteSpace(query) && !query.Contains('|'))
         {
             // Include the bare title and titles whose parenthetical qualifier starts after it.
@@ -105,7 +105,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             .ToDictionary(pair => pair.Key, pair => (string)pair.Value, StringComparer.OrdinalIgnoreCase);
         var url = ResolveUrl(input, textProperties);
         if (url is null)
-            throw ReadQuery(input, textProperties)?.Contains('|') == true
+            throw ReadTitle(input, textProperties)?.Contains('|') == true
                 ? new SingleArticleTitleRequiredException()
                 : new UnsupportedLookupException();
 
@@ -123,7 +123,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             {
                 WikipediaPageParser.ParseSummary(body, facts);
             }
-            else if (WikipediaPageParser.ParseMatch(body, ReadQuery(input, textProperties)!, genres, textProperties, facts) is { } title)
+            else if (WikipediaPageParser.ParseMatch(body, ReadTitle(input, textProperties)!, genres, textProperties, facts) is { } title)
             {
                 url = new Uri(requestUri, "/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_'))).AbsoluteUri;
             }
@@ -145,8 +145,14 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         }
     }
 
-    private static string? ReadQuery(MetadataGatheringInput input, IDictionary<string, string>? properties) =>
-        input.Query ?? (properties?.TryGetValue("Query", out var query) == true ? query : null);
+    private static string? ReadTitle(MetadataGatheringInput input, IDictionary<string, string>? properties)
+    {
+        if (properties?.TryGetValue("Title", out var title) == true && !string.IsNullOrWhiteSpace(title))
+            return title;
+
+        var fileName = properties?.TryGetValue("FileName", out var name) == true ? name : input.FileName;
+        return System.IO.Path.GetFileNameWithoutExtension(fileName);
+    }
 
     private static string WikipediaTitleFromPath(string path)
     {
