@@ -46,16 +46,16 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
+    internal string? ResolveUrl(MetadataGatheringInput input, IDictionary<string, string>? properties = null)
     {
         var language = properties?.TryGetValue("Language", out var requestedLanguage) == true
             ? requestedLanguage.Trim().ToLowerInvariant()
             : "en";
         if (language.Length == 0 || !language.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'))
             language = "en";
-        if (target.Kind == MetadataTargetKind.Url && MetadataTarget.MatchesHost(target.Value, Hosts))
+        if (MatchesHost(input.Path, Hosts))
         {
-            var article = new Uri(target.Value, UriKind.Absolute);
+            var article = new Uri(input.Path!, UriKind.Absolute);
             var title = WikipediaTitleFromPath(article.AbsolutePath);
             if (!string.IsNullOrWhiteSpace(title))
             {
@@ -74,7 +74,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             return null;
         }
 
-        var query = ReadQuery(target, properties);
+        var query = ReadQuery(input, properties);
         if (!string.IsNullOrWhiteSpace(query) && !query.Contains('|'))
         {
             // Include the bare title and titles whose parenthetical qualifier starts after it.
@@ -85,16 +85,12 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         return null;
     }
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        CancellationToken cancellationToken) =>
-        GatherAsync(target, properties, null, cancellationToken);
-
-    public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput? input, CancellationToken cancellationToken)
+    public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+        CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(input);
         cancellationToken.ThrowIfCancellationRequested();
-        var mimeType = input?.MimeType
+        var mimeType = input.MimeType
                        ?? (properties.TryGetValue(KnownPropertyKeys.MimeType, out var publishedMime) ? publishedMime as string : null)
                        ?? (properties.TryGetValue("ContentType", out var legacyMime) ? legacyMime as string : null);
         if (!MediaTypeHeaderValue.TryParse(mimeType, out var contentType) ||
@@ -107,9 +103,9 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 
         var textProperties = properties.Where(pair => pair.Value is string)
             .ToDictionary(pair => pair.Key, pair => (string)pair.Value, StringComparer.OrdinalIgnoreCase);
-        var url = ResolveUrl(target, textProperties);
+        var url = ResolveUrl(input, textProperties);
         if (url is null)
-            throw ReadQuery(target, textProperties)?.Contains('|') == true
+            throw ReadQuery(input, textProperties)?.Contains('|') == true
                 ? new SingleArticleTitleRequiredException()
                 : new UnsupportedLookupException();
 
@@ -127,7 +123,7 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             {
                 WikipediaPageParser.ParseSummary(body, facts);
             }
-            else if (WikipediaPageParser.ParseMatch(body, ReadQuery(target, textProperties)!, genres, textProperties, facts) is { } title)
+            else if (WikipediaPageParser.ParseMatch(body, ReadQuery(input, textProperties)!, genres, textProperties, facts) is { } title)
             {
                 url = new Uri(requestUri, "/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_'))).AbsoluteUri;
             }
@@ -149,9 +145,8 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         }
     }
 
-    private static string? ReadQuery(MetadataTarget target, IDictionary<string, string>? properties) =>
-        target.Kind == MetadataTargetKind.Text ? target.Value
-            : properties?.TryGetValue("Query", out var query) == true ? query : null;
+    private static string? ReadQuery(MetadataGatheringInput input, IDictionary<string, string>? properties) =>
+        input.Query ?? (properties?.TryGetValue("Query", out var query) == true ? query : null);
 
     private static string WikipediaTitleFromPath(string path)
     {
@@ -162,5 +157,14 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         var hash = tail.IndexOf('#');
         if (hash >= 0) tail = tail[..hash];
         return Uri.UnescapeDataString(tail.Replace('_', ' ')).Trim();
+    }
+
+    private static bool MatchesHost(string? url, string[] hosts)
+    {
+        if (url is null || !Flurl.Url.IsValid(url)) return false;
+        var parsed = new Uri(url);
+        return (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps) &&
+            hosts.Any(host => parsed.Host.Equals(host, StringComparison.OrdinalIgnoreCase) ||
+                parsed.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
     }
 }
