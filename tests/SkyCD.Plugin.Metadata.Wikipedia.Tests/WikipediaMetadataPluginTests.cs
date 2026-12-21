@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 using Xunit;
@@ -118,7 +118,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchMissingDisambiguationOrInsufficientArticlesReturnsFailure(string fixture, string? query, string? url)
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
-        IMetadataGatherer plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationService());
+        IMetadataGathererCapability plugin = new WikipediaMetadataPlugin(http, new RecordingTranslationService());
 
         var properties = GenreProperties();
         var result = await Assert.ThrowsAsync<NoUnambiguousArticleException>(() =>
@@ -288,7 +288,7 @@ public class WikipediaMetadataPluginTests
 
         Assert.Equal("skycd.metadata-wikipedia", plugin.Id);
         var capability = Assert.IsType<WikipediaMetadataPlugin>(
-            Assert.Single(plugin.Capabilities.OfType<IMetadataGatherer>()));
+            Assert.Single(plugin.Capabilities.OfType<IMetadataGathererCapability>()));
         Assert.Equal("wikipedia", capability.SourceId);
         Assert.Contains("wikipedia.org", capability.KnownHosts);
     }

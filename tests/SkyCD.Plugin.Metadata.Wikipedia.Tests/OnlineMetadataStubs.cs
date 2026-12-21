@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Runtime.PluginMarketplace.Loading;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Networking;
 using Xunit;
 
 namespace SkyCD.TestSupport;
@@ -56,8 +56,8 @@ internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IH
 
 internal static class OnlineMetadataDiscovery
 {
-    public static IMetadataGatherer Discover<TPlugin>(IHttpClientService http)
-        where TPlugin : IMetadataGatherer
+    public static IMetadataGathererCapability Discover<TPlugin>(IHttpClientService http)
+        where TPlugin : IMetadataGathererCapability
     {
         var assembly = typeof(TPlugin).Assembly;
         var platformAssemblies = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -67,6 +67,6 @@ internal static class OnlineMetadataDiscovery
         Assert.Contains(assembly.Location, entries);
 
         var plugin = new DiscoveredPluginFactory(resolveHttpClient: () => http).BuildFromAssembly(assembly);
-        return Assert.IsType<TPlugin>(Assert.Single(plugin.Capabilities.OfType<IMetadataGatherer>()));
+        return Assert.IsType<TPlugin>(Assert.Single(plugin.Capabilities.OfType<IMetadataGathererCapability>()));
     }
 }

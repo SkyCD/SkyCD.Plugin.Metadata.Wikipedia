@@ -5,8 +5,8 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Networking;
 using SkyCD.TestSupport;
 using Xunit;
 
