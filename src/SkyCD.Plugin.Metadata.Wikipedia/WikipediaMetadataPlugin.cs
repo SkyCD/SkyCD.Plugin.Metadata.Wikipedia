@@ -1,6 +1,6 @@
-using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Plugin.Metadata.Wikipedia.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 
 namespace SkyCD.Plugin.Metadata.Wikipedia;
@@ -19,7 +19,7 @@ namespace SkyCD.Plugin.Metadata.Wikipedia;
 /// direct <c>/wiki/Title</c> URL is resolved to the REST summary; otherwise the action API looks the title
 /// and its parenthetically qualified variants up and validates their plain-text lead sections.
 /// </summary>
-public sealed class WikipediaMetadataPlugin : IMetadataGatherer
+public sealed class WikipediaMetadataPlugin : IMetadataGathererCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "wikipedia";
